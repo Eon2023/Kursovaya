@@ -1,120 +1,124 @@
-#include "star.hpp"
+#include "base_celestial_body.hpp"
 #include "planet.hpp"
 #include "satellite.hpp"
+#include "star.hpp"
 
 #include <iostream>
 #include <memory>
+#include <string>
+#include <vector>
 
 using namespace planetary;
-void PrintPlanetByRef(const Planet& p) {
-    std::cout << "[по ссылке] ";
-    p.Print();
+
+namespace {
+
+std::string NormalizeName(const std::string& name)
+{
+    std::string result;
+    for (char c : name) {
+        if (c != ' ') {
+            result += c;
+        }
+    }
+    return result;
 }
 
-void PrintPlanetByPtr(const Planet* p) {
-    std::cout << "[по указателю] ";
-    p->Print();
-}
+} // namespace
 
-int main() {
-    std::cout << "========== Секция 1: статические объекты, композиция ==========\n";
+int main()
+{
+    std::cout << "========== Секция 1: порядок конструкторов/деструкторов ==========\n";
     {
-        Star sun("Sun", 1.989e30, 696340.0);
-        Planet earth("Earth", 5.97e24, 1.5e8, &sun);
-
+        auto sun = std::make_shared<Star>("Sun", 1.989e30, 696340.0);
+        Planet earth{"Earth", 5.97e24, 1.5e8, sun};
         earth.AddSatellite("Moon", 7.35e22, 384400.0);
-        earth.AddSatellite("Phobos", 1.07e16, 9376.0);
-
         earth.Print();
-        std::cout << "--- выходим из блока, смотрим порядок деструкторов ---\n";
+        std::cout << "--- выходим из блока ---\n";
     }
 
-    std::cout << "\n========== Секция 2: агрегация ==========\n";
-    Star* sun = new Star("Sirius", 4.0e30, 1.19e6);
+    std::cout << "\n========== Секция 2: виртуальный деструктор ==========\n";
     {
-        Planet planet("Sirius-b", 1.0e27, 2.0e8, sun);
-        planet.AddSatellite("Sirius-b-I", 1.0e22, 500000.0);
-
-        planet.Print();
-        std::cout << "--- планета уничтожается, а звезда остаётся ---\n";
-    }
-    std::cout << "Звезда всё ещё жива: ";
-    sun->Print();
-
-    delete sun;
-    std::cout << "\n========== Секция 3: проверка правила ==========\n";
-    {
-        Star sun2("Sun2", 1.989e30, 696340.0);
-        std::cout << "Пробуем создать планету слишком близко к звезде...\n";
-        Planet bad("Bad", 1.0e22, 100.0, &sun2); 
-        bad.Print();
+        auto sun = std::make_shared<Star>("Sun2", 1.989e30, 696340.0);
+        std::unique_ptr<BaseCelestialBody> item =
+            std::make_unique<Planet>("Earth2", 5.97e24, 1.5e8, sun);
+        item->Print();
+        std::cout << "--- item.reset() через указатель на базу ---\n";
+        item.reset();
     }
 
-    std::cout << "\n========== Секция 4: передача по ссылке и указателю ==========\n";
+    std::cout << "\n========== Секция 3: поверхностная vs глубокая копия ==========\n";
     {
-        Star sun3("Sun3", 1.989e30, 696340.0);
-        Planet earth3("Earth3", 5.97e24, 1.5e8, &sun3);
+        auto sun = std::make_shared<Star>("Sun3", 1.989e30, 696340.0);
+        Planet original{"Mars", 6.42e23, 2.28e8, sun};
+        original.AddSatellite("Phobos", 1.07e16, 9376.0);
+        original.AddSatellite("Deimos", 1.48e15, 23463.0);
 
-        PrintPlanetByRef(earth3);
-        PrintPlanetByPtr(&earth3);
+        Planet copy = original; // глубокая копия: свои спутники, общая звезда
+        std::cout << "Оригинал: "; original.Print();
+        std::cout << "Копия:    "; copy.Print();
+        std::cout << "Оригинал спутников: " << original.GetSatelliteCount()
+                  << ", копия спутников: " << copy.GetSatelliteCount() << "\n";
+
+        copy.AddSatellite("Extra", 1.0e15, 50000.0);
+        std::cout << "После добавления спутника копии:\n";
+        std::cout << "Оригинал спутников: " << original.GetSatelliteCount() << "\n";
+        std::cout << "Копия спутников:    " << copy.GetSatelliteCount() << "\n";
     }
 
-    std::cout << "\n========== Секция 5: динамическая инициализация ==========\n";
+    std::cout << "\n========== Секция 4: клонирование через базу ==========\n";
     {
-        Star* s = new Star("Vega", 4.1e30, 1.7e6);
+        auto sun = std::make_shared<Star>("Sun4", 1.989e30, 696340.0);
+        std::vector<std::unique_ptr<BaseCelestialBody>> items;
+        items.push_back(std::make_unique<Planet>("Jupiter", 1.9e27, 7.78e8, sun));
+        items.push_back(std::make_unique<Satellite>("Io", 8.9e22, 421700.0));
 
-        Planet* p1 = new Planet("Vega-b", 1.0e24, 1.0e8, s);
-        Planet* p2 = new Planet("Vega-c", 2.0e24, 2.0e8, s);
-
-        p1->AddSatellite("Vega-b-I", 1.0e22, 300000.0);
-        p2->AddSatellite("Vega-c-I", 1.5e22, 400000.0);
-
-        p1->Print();
-        p2->Print();
-
-        delete p1;
-        delete p2;
-        delete s;
-    }
-
-    std::cout << "\n========== Секция 6: массив указателей ==========\n";
-    {
-        Star host("Alpha Centauri A", 2.188e30, 8.5e5);
-
-        constexpr int COUNT = 3;
-        Planet* planets[COUNT];
-
-        planets[0] = new Planet("Planet-1", 1.0e24, 1.0e8, &host);
-        planets[1] = new Planet("Planet-2", 2.0e24, 2.0e8, &host);
-        planets[2] = new Planet("Planet-3", 3.0e24, 3.0e8, &host);
-
-        planets[0]->AddSatellite("Moon-1", 1.0e22, 300000.0);
-        planets[1]->AddSatellite("Moon-2", 1.5e22, 400000.0);
-
-        for (int i = 0; i < COUNT; ++i) {
-            planets[i]->Print();
-        }
-
-        for (int i = 0; i < COUNT; ++i) {
-            delete planets[i];
+        for (const auto& item : items) {
+            auto twin = item->Clone();
+            std::cout << "Клон: " << twin->Describe() << "\n";
         }
     }
 
-    std::cout << "\n========== Секция 7: vector<unique_ptr<Planet>> ==========\n";
+    std::cout << "\n========== Секция 5: строки ==========\n";
     {
-        Star host("Proxima Centauri", 2.4e29, 1.0e5);
+        std::string name = "  Mars  ";
+        const std::string normalized = NormalizeName(name);
+        std::cout << "Нормализовано: '" << normalized << "'\n";
 
-        std::vector<std::unique_ptr<Planet>> planets;
-        planets.push_back(std::make_unique<Planet>("Proxima-b", 1.0e24, 7.0e6, &host));
-        planets.push_back(std::make_unique<Planet>("Proxima-c", 2.0e24, 1.5e7, &host));
+        const std::size_t pos = normalized.find("ar");
+        if (pos != std::string::npos) {
+            std::cout << "Найдено 'ar' на позиции " << pos
+                      << ", подстрока: '" << normalized.substr(pos, 2) << "'\n";
+        }
+        std::cout << "Сравнение с 'Mars': "
+                  << (normalized == "Mars" ? "равно" : "не равно") << "\n";
+    }
 
-        planets[0]->AddSatellite("Proxima-b-I", 1.0e22, 50000.0);
+    std::cout << "\n========== Секция 6: this и передача объекта ==========\n";
+    {
+        auto sun = std::make_shared<Star>("Sun5", 1.989e30, 696340.0);
+        Planet p{"Venus", 4.87e24, 1.08e8, sun};
+        p.AddSatellite("Moon-V", 1.0e20, 100000.0);
 
-        for (const auto& p : planets) {
-            p->Print();
+        // передача *this другой объект
+        sun->ReportBody(p);
+
+        // самоприсваивание не ломает объект
+        p = p;
+        p.Print();
+    }
+
+    std::cout << "\n========== Секция 7: массив unique_ptr<BaseCelestialBody> ==========\n";
+    {
+        auto sun = std::make_shared<Star>("Sun6", 1.989e30, 696340.0);
+        std::vector<std::unique_ptr<BaseCelestialBody>> bodies;
+        bodies.push_back(std::make_unique<Planet>("Neptune", 1.0e26, 4.5e9, sun));
+        bodies.push_back(std::make_unique<Satellite>("Triton", 2.1e22, 354759.0));
+
+        for (const auto& body : bodies) {
+            body->UpdatePosition(10.0);
+            body->Print();
         }
     }
-  
 
     std::cout << "\n========== Программа завершена ==========\n";
     return 0;
