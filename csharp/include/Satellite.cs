@@ -1,48 +1,26 @@
 namespace PlanetarySimulator;
 
-/// <summary>
-/// Спутник — часть планеты. Создаётся только планетой и живёт, пока жива планета.
-/// </summary>
-public sealed class Satellite
+/// <summary>Спутник. Запрещено наследование: sealed.</summary>
+public sealed class Satellite : BaseCelestialBody
 {
-    private double _angle;
-
     public Satellite(string name, double mass, double orbitRadius)
+        : base(name, mass, orbitRadius)
     {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new ArgumentException("Имя спутника не может быть пустым.", nameof(name));
-        }
-
-        if (mass <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(mass), "Масса спутника должна быть положительной.");
-        }
-
-        if (orbitRadius <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(orbitRadius), "Радиус орбиты спутника должен быть положительным.");
-        }
-
-        Name = name;
-        Mass = mass;
-        OrbitRadius = orbitRadius;
+        Console.WriteLine($"Satellite(): {Name}");
     }
 
-    public string Name { get; }
-
-    public double Mass { get; }
-
-    public double OrbitRadius { get; }
-
-    public double Angle => _angle;
-
-    public void UpdatePosition(double dt)
+    // конструктор копирования для Clone()
+    private Satellite(Satellite other) : base(other)
     {
-        const double baseSpeed = 1.0;
-        _angle += baseSpeed / OrbitRadius * dt;
+        Console.WriteLine($"Satellite(копия): {Name}");
     }
 
-    public override string ToString() =>
-        $"Спутник {Name}, масса {Mass:E2} кг, радиус орбиты {OrbitRadius:N0} км, угол {Angle:F4}";
+    // чисто виртуальный метод
+    public override double GetOrbitSpeed() => 1.0;
+
+    // полностью заменяет Describe базового
+    public override string Describe() => $"Спутник {Header()}";
+
+    // глубокое клонирование: возвращает BaseCelestialBody
+    public BaseCelestialBody Clone() => new Satellite(this);
 }
