@@ -1,155 +1,74 @@
-using System.Runtime.CompilerServices;
 using System.Text;
-using PlanetarySimulator;
 
 namespace PlanetarySimulator;
 
-/// <summary>Демонстрационная программа к лабораторной работе № 3 (часть 1, C#).</summary>
 internal static class Program
 {
     private static void Main()
     {
         Console.OutputEncoding = Encoding.UTF8;
+        Console.WriteLine("========== ЛР 4. C# ==========");
 
-        Console.WriteLine("==============================================================");
-        Console.WriteLine(" ЛР 3. Часть 1. C# и управляемая память");
-        Console.WriteLine("==============================================================");
+        DemoInheritanceAndAbstract();
+        DemoConstructors();
+        DemoCloneAndCopy();
+        DemoThisAndStatic();
+        DemoEqualsAndHashCode();
 
-        DemoCompositionAndAggregation();
-        DemoRuleCheck();
-        DemoReferencesAndCopies();
-        DemoDispose();
-        DemoGarbageCollector();
-
-        Console.WriteLine();
-        Console.WriteLine("==============================================================");
-        Console.WriteLine(" Программа завершена");
-        Console.WriteLine("==============================================================");
+        Console.WriteLine("========== Программа завершена ==========");
     }
 
-    // ---------------------------------------------------------------- 1
-    private static void DemoCompositionAndAggregation()
+    private static void DemoInheritanceAndAbstract()
     {
-        Console.WriteLine();
-        Console.WriteLine("--- 1. Композиция (Planet - Satellite) и агрегация (Planet - Star) ---");
-
+        Console.WriteLine("\n--- 1. Абстрактный класс и наследники ---");
         var sun = new Star("Солнце", 1.989e30, 696_340);
-        var earth = new Planet("Земля", 5.97e24, 1.5e8, sun);
+        BaseCelestialBody planet = new Planet("Земля", 5.97e24, 1.5e8, sun);
+        BaseCelestialBody sat = new Satellite("Луна", 7.35e22, 384_400);
 
-        // Композиция: спутники создаются внутри планеты, снаружи их не видно.
-        earth.AddSatellite("Луна", 7.35e22, 384_400);
-        earth.AddSatellite("Фобос", 1.07e16, 9_376);
-
-        Console.WriteLine(sun);
-        Console.WriteLine(earth);
-        Console.WriteLine($"Спутников у планеты: {earth.SatelliteCount}");
-
-        // Агрегация: звезда создана снаружи и передана готовой. Планета хранит ссылку,
-        // но не создаёт звезду и не отвечает за её существование.
-        Star sirius = new("Сириус", 4.0e30, 1.19e6);
-        var siriusB = new Planet("Сириус-b", 1.0e27, 2.0e8, sirius);
-        siriusB.AddSatellite("Сириус-b-I", 1.0e22, 500_000);
-
-        Console.WriteLine();
-        Console.WriteLine(siriusB);
-        Console.WriteLine($"Ссылка на звезду одна и та же: {(ReferenceEquals(siriusB.HostStar, sirius) ? "да" : "нет")}");
-        Console.WriteLine($"Звезда жива, пока на неё есть ссылка: {sirius}");
+        Console.WriteLine(planet.Describe());
+        Console.WriteLine(sat.Describe());
     }
 
-    // ---------------------------------------------------------------- 2
-    private static void DemoRuleCheck()
+    private static void DemoConstructors()
     {
-        Console.WriteLine();
-        Console.WriteLine("--- 2. Проверка правила предметной области ---");
-
-        var sun = new Star("Солнце", 1.989e30, 696_340);
-        Console.WriteLine($"Минимальный радиус орбиты: {sun.MinimumOrbitRadius:N0} км");
-        Console.WriteLine("Пробуем создать планету на расстоянии 100 км от звезды...");
-
-        var bad = new Planet("Горячая", 1.0e22, 100, sun);
-        Console.WriteLine(bad);
+        Console.WriteLine("\n--- 2. Конструкторы и порядок вызовов ---");
+        var sun = new Star("Солнце2", 1.989e30, 696_340);
+        var planet = new Planet("Марс", 6.42e23, 2.28e8, sun);
+        planet.AddSatellite("Фобос", 1.07e16, 9376);
     }
 
-    // ---------------------------------------------------------------- 3
-    private static void DemoReferencesAndCopies()
+    private static void DemoCloneAndCopy()
     {
-        Console.WriteLine();
-        Console.WriteLine("--- 3. Ссылки и копии: класс и структура ---");
+        Console.WriteLine("\n--- 3. Клонирование и копия ---");
+        var sun = new Star("Солнце3", 1.989e30, 696_340);
+        var original = new Planet("Юпитер", 1.9e27, 7.78e8, sun);
+        original.AddSatellite("Ио", 8.9e22, 421_700);
 
-        var sun = new Star("Солнце", 1.989e30, 696_340);
-        var earth = new Planet("Земля", 5.97e24, 1.5e8, sun);
-        earth.AddSatellite("Луна", 7.35e22, 384_400);
+        var clone = (Planet)original.Clone();
+        clone.AddSatellite("Европа", 4.8e22, 670_900);
 
-        // Присваивание копирует ссылку, а не объект.
-        Planet samePlanet = earth;
-        samePlanet.AddSatellite("Фобос", 1.07e16, 9_376);
-
-        Console.WriteLine($"earth и samePlanet — один объект: {(ReferenceEquals(earth, samePlanet) ? "да" : "нет")}");
-        Console.WriteLine($"Спутников у earth после изменения через samePlanet: {earth.SatelliteCount}");
-        Console.WriteLine(earth);
-
-        // Структура ведёт себя как значение: копия независима.
-        OrbitalPosition orbit = new(1.5e8, 0);
-        OrbitalPosition shifted = orbit.Moved(0, 3.0e7);
-
-        Console.WriteLine();
-        Console.WriteLine($"Исходная позиция: {orbit}, расстояние до звезды: {orbit.DistanceToCenter:N0} км");
-        Console.WriteLine($"Сдвинутая копия: {shifted}, расстояние до звезды: {shifted.DistanceToCenter:N0} км");
-        Console.WriteLine("Структура — тип-значение: изменение копии не затрагивает исходную переменную");
+        Console.WriteLine($"Оригинал спутников: {original.SatelliteCount}");
+        Console.WriteLine($"Клон спутников:     {clone.SatelliteCount}");
+        Console.WriteLine("Клон глубокий: добавление спутника не затронуло оригинал");
     }
 
-    // ---------------------------------------------------------------- 4
-    private static void DemoDispose()
+    private static void DemoThisAndStatic()
     {
-        Console.WriteLine();
-        Console.WriteLine("--- 4. Освобождение ресурса: IDisposable и using ---");
+        Console.WriteLine("\n--- 4. this и статические члены ---");
+        var sun = new Star("Солнце4", 1.989e30, 696_340);
+        var planet = new Planet("Венера", 4.87e24, 1.08e8, sun);
 
-        using (var log = new OrbitLog("Сеанс симуляции"))
-        {
-            log.Write("создана система: Солнце + Земля");
-            log.Write("добавлен спутник: Луна");
-        }
-
-        Console.WriteLine("После блока using: ресурс журнала освобождён, но объект ещё существует");
+        sun.ReportBody(planet);
+        Console.WriteLine($"Следующий номер каталога: {BaseCelestialBody.NextCatalogNumber()}");
     }
 
-    // ---------------------------------------------------------------- 5
-    private static void DemoGarbageCollector()
+    private static void DemoEqualsAndHashCode()
     {
-        Console.WriteLine();
-        Console.WriteLine("--- 5. Сборщик мусора: объект уничтожается не при выходе из блока ---");
+        Console.WriteLine("\n--- 5. Сравнение по содержимому (Equals / GetHashCode) ---");
+        var a = new Satellite("Луна", 7.35e22, 384_400);
+        var b = new Satellite("Луна", 7.35e22, 384_400);
 
-        WeakReference<Planet> planetRef = CreateTemporaryPlanet();
-        Console.WriteLine($"Сразу после выхода из метода объект жив: {Alive(planetRef)}");
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        Console.WriteLine($"После GC.Collect() объект жив: {Alive(planetRef)}");
-        Console.WriteLine("Сборщик мусора уничтожил объект тогда, когда сам решил, а не при выходе из блока");
-    }
-
-    /// <summary>
-    /// Проверяет, жив ли объект. Метод не встраивается, чтобы временные ссылки
-    /// вызывающего метода не продлевали объекту жизнь.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string Alive(WeakReference<Planet> reference)
-    {
-        bool alive = reference.TryGetTarget(out Planet? target);
-        GC.KeepAlive(target);
-        return alive ? "да" : "нет";
-    }
-
-    /// <summary>Создаёт временную планету в отдельном методе, чтобы JIT не удерживал локальную ссылку.</summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference<Planet> CreateTemporaryPlanet()
-    {
-        var sun = new Star("Временная звезда", 1.0e30, 500_000);
-        var planet = new Planet("Временная планета", 1.0e22, 1.0e7, sun);
-        planet.AddSatellite("Временный спутник", 1.0e18, 10_000);
-
-        return new WeakReference<Planet>(planet);
+        Console.WriteLine($"Equals: {a.Equals(b)}");
+        Console.WriteLine($"HashCode совпадает: {a.GetHashCode() == b.GetHashCode()}");
     }
 }
