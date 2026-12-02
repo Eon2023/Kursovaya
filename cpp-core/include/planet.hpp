@@ -1,45 +1,40 @@
 #pragma once
 
-#include "star.hpp"
+#include "base_celestial_body.hpp"
 #include "satellite.hpp"
+#include "star.hpp"
 
 #include <memory>
+#include <string_view>
 #include <vector>
-#include <string>
-
 
 namespace planetary {
 
-    class Planet{
+class Planet : public BaseCelestialBody {
+public:
+    Planet(std::string_view name, double mass, double orbitRadius,
+           std::shared_ptr<Star> hostStar);
+    ~Planet() override;
 
-        private:
-        std::string m_name;
-        double m_mass;
-        double m_orbitRadius;
-        double m_angle;
+    Planet(const Planet& other);
+    Planet(Planet&& other) noexcept = default;
+    Planet& operator=(const Planet& other);
+    Planet& operator=(Planet&& other) noexcept = default;
 
-        std::weak_ptr<Star> m_hostStar;   // агрегация: звездой владеет кто-то другой
-        std::vector<std::unique_ptr<Satellite>> m_satellites;
+    void AddSatellite(std::string_view name, double mass, double orbitRadius);
 
-        public:
-        Planet(const std::string& name, double mass, double orbitRadius, const std::shared_ptr<Star>& hostStar);
-        ~Planet();
+    [[nodiscard]] double GetOrbitSpeed() const override { return 0.5; }
+    [[nodiscard]] std::unique_ptr<BaseCelestialBody> Clone() const override;
 
+    // дополняет реализацию базового класса
+    std::string Describe() const override;
 
-        Planet(const Planet&)            = delete;
-        Planet(Planet&&)                 = delete;
-        Planet& operator=(const Planet&) = delete;
-        Planet& operator=(Planet&&)      = delete;
+    [[nodiscard]] std::size_t GetSatelliteCount() const { return m_satellites.size(); }
+    [[nodiscard]] std::shared_ptr<Star> GetHostStar() const { return m_hostStar; }
 
-        void AddSatellite(const std::string& name, double mass, double orbitRadius);
-        void UpdatePosition(double dt);
-        void Print() const;
+private:
+    std::shared_ptr<Star> m_hostStar;
+    std::vector<std::unique_ptr<Satellite>> m_satellites;
+};
 
-        [[nodiscard]] const std::string& GetName() const {return m_name; }
-        [[nodiscard]] double GetMass() const {return m_mass; }
-        [[nodiscard]] double GetOrbitRadius() const {return m_orbitRadius; }
-        [[nodiscard]] std::size_t GetSatelliteCount() const { return m_satellites.size(); }
-        [[nodiscard]] std::shared_ptr<Star> GetHostStar() const { return m_hostStar.lock(); }
-
-    };
-}
+} // namespace planetary

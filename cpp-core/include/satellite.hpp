@@ -1,31 +1,27 @@
 #pragma once
 
-#include <string>
+#include "base_celestial_body.hpp"
 
-namespace planetary{
+#include <memory>
+#include <string_view>
 
-    class Satellite {
+namespace planetary {
 
-        private:
-        std::string m_name;
-        double m_mass;
-        double m_orbitRadius;
-        double m_angle;
+class Satellite final : public BaseCelestialBody {
+public:
+    Satellite(std::string_view name, double mass, double orbitRadius);
+    ~Satellite() override;
 
-        public: 
-        Satellite(const std::string& name, double mass, double orbitRadius);
-        ~Satellite();
+    Satellite(const Satellite& other);
+    Satellite(Satellite&& other) noexcept = default;
+    Satellite& operator=(const Satellite& other);
+    Satellite& operator=(Satellite&& other) noexcept = default;
 
-        Satellite(const Satellite&)            = delete;
-        Satellite(Satellite&&)                 = delete;
-        Satellite& operator=(const Satellite&) = delete;
-        Satellite& operator=(Satellite&&)      = delete;
+    [[nodiscard]] double GetOrbitSpeed() const override { return 1.0; }
+    [[nodiscard]] std::unique_ptr<BaseCelestialBody> Clone() const override;
 
-        void UpdatePosition(double dt);
-        void Print() const;
+    // заменяет реализацию базового класса полностью
+    std::string Describe() const override;
+};
 
-        [[nodiscard]] const std::string& GetName() const {return m_name; }
-        [[nodiscard]] double GetMass() const {return m_mass; }
-        [[nodiscard]] double GetOrbitRadius() const {return m_orbitRadius; }
-    };
-}
+} // namespace planetary
