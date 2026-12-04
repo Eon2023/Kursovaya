@@ -2,25 +2,22 @@ using System;
 
 namespace PlanetarySimulator;
 
-/// <summary>Абстрактное небесное тело: общее для планеты и спутника.</summary>
-public abstract class BaseCelestialBody
+public abstract class BaseCelestialBody : IComparable<BaseCelestialBody>
 {
     private static int _lastCatalogNumber = 0;
     private double _angle;
 
     protected BaseCelestialBody(string name, double mass, double orbitRadius)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Имя не может быть пустым.", nameof(name));
         if (mass <= 0)
-            throw new ArgumentOutOfRangeException(nameof(mass), "Масса должна быть положительной.");
+            throw new InvalidMassException(name);
         if (orbitRadius <= 0)
             throw new ArgumentOutOfRangeException(nameof(orbitRadius), "Радиус орбиты должен быть положительным.");
 
         Name = name;
         Mass = mass;
         OrbitRadius = orbitRadius;
-        CatalogNumber = NextCatalogNumber();
+        CatalogNumber = ++_lastCatalogNumber;
     }
 
     protected BaseCelestialBody(BaseCelestialBody other)
@@ -28,10 +25,8 @@ public abstract class BaseCelestialBody
         Name = other.Name;
         Mass = other.Mass;
         OrbitRadius = other.OrbitRadius;
-        CatalogNumber = NextCatalogNumber();
+        CatalogNumber = ++_lastCatalogNumber;
     }
-
-    public static int NextCatalogNumber() => ++_lastCatalogNumber;
 
     public int CatalogNumber { get; }
     public string Name { get; }
@@ -39,31 +34,25 @@ public abstract class BaseCelestialBody
     public double OrbitRadius { get; }
     public double Angle => _angle;
 
-    // чисто виртуальные методы (abstract)
+    // Раннее связывание: не виртуальный метод (в C# всё виртуально, если не указано обратное, но для раннего связывания мы можем использовать невиртуальное свойство или метод)
+    // В C# методы не виртуальны по умолчанию, поэтому это уже раннее связывание.
+    public string GetTypeName() => "Небесное тело";
+
     public abstract double GetOrbitSpeed();
+    public abstract BaseCelestialBody Clone();
+    
+    public virtual string Describe() => $"{Header()}, скорость {GetOrbitSpeed():F2} ед/с";
 
-    // виртуальный метод: можно переопределить
-    public virtual string Describe() => 
-        $"{Header()}, скорость {GetOrbitSpeed():F2} ед/с";
-
-    public void UpdatePosition(double dt)
-    {
-        _angle += GetOrbitSpeed() / OrbitRadius * dt;
-    }
+    protected void UpdatePositionBase(double dt) => _angle += GetOrbitSpeed() / OrbitRadius * dt;
 
     public override string ToString() => $"{Describe()}, угол {Angle:F4}";
 
-    // protected: нужно наследникам для Describe(), но не остальному коду
-    protected string Header() => 
-        $"{Name} (масса {Mass:E2} кг, орбита {OrbitRadius:N0} км)";
+    protected string Header() => $"{Name} (масса {Mass:E2} кг, орбита {OrbitRadius:N0} км)";
 
-    // для поверхностной копии (если понадобится) и для сравнения по содержимому
-    public override bool Equals(object? obj)
+    // Стандартный интерфейс для сортировки
+    public int CompareTo(BaseCelestialBody? other)
     {
-        return obj is BaseCelestialBody other 
-            && Name == other.Name 
-            && Math.Abs(Mass - other.Mass) < 0.001;
+        if (other == null) return 1;
+        return string.Compare(Name, other.Name, StringComparison.Ordinal);
     }
-
-    public override int GetHashCode() => HashCode.Combine(Name, Mass);
 }

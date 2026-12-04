@@ -1,46 +1,52 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 
 namespace PlanetarySimulator;
 
-/// <summary>Планета.</summary>
-public class Planet : BaseCelestialBody
+public class Planet : BaseCelestialBody, IOrbitable
 {
     private readonly List<Satellite> _satellites = [];
+    private ISpeedPolicy _policy;
 
-    public Planet(string name, double mass, double orbitRadius, Star hostStar)
+    public Planet(string name, double mass, double orbitRadius, Star hostStar, ISpeedPolicy policy)
         : base(name, mass, orbitRadius)
     {
         HostStar = hostStar ?? throw new ArgumentNullException(nameof(hostStar));
+        _policy = policy ?? throw new ArgumentNullException(nameof(policy));
 
-        if (!hostStar.CanHostPlanet(orbitRadius))
-        {
-            Console.WriteLine(
-                $"  [правило] Планета \"{name}\" подошла слишком близко к звезде \"{hostStar.Name}\": " +
-                $"орбита скорректирована");
-        }
+        if (!HostStar.CanHostPlanet(orbitRadius))
+            throw new OrbitTooCloseException(Name, HostStar.Name);
 
-        Console.WriteLine($"Planet(): {Name}");
+        Console.WriteLine($"Planet(): {Name} (политика: {_policy.PolicyName})");
     }
 
-    // конструктор копирования
     private Planet(Planet other) : base(other)
     {
         HostStar = other.HostStar;
+        _policy = new StandardSpeed();
         foreach (var sat in other._satellites)
             _satellites.Add((Satellite)sat.Clone());
+        
         Console.WriteLine($"Planet(копия): {Name}");
     }
 
     public Star HostStar { get; }
     public int SatelliteCount => _satellites.Count;
 
+    public void SetPolicy(ISpeedPolicy policy)
+    {
+        _policy = policy;
+        Console.WriteLine($"Планета {Name} сменила политику на: {_policy.PolicyName}");
+    }
+
     public void AddSatellite(string name, double mass, double orbitRadius)
         => _satellites.Add(new Satellite(name, mass, orbitRadius));
 
-    public override double GetOrbitSpeed() => 0.5;
+    public override double GetOrbitSpeed() => _policy.GetSpeed(OrbitRadius);
 
-    // дополняет Describe базового
+    public override BaseCelestialBody Clone() => new Planet(this);
+
     public override string Describe()
     {
         var result = new StringBuilder(base.Describe());
@@ -48,6 +54,11 @@ public class Planet : BaseCelestialBody
         return result.ToString();
     }
 
-    // глубокое клонирование
-    public BaseCelestialBody Clone() => new Planet(this);
+    // Реализация IOrbitable
+    public void UpdatePosition(double dt)
+    {
+        UpdatePositionBase(dt);
+        foreach (var sat in _satellites)
+            sat.UpdatePosition(dt);
+    }
 }
