@@ -1,75 +1,67 @@
 #include "planet.hpp"
-
+#include "exceptions.hpp"
 #include <iostream>
-#include <utility>
 
 namespace planetary {
 
 Planet::Planet(std::string_view name, double mass, double orbitRadius,
-               std::shared_ptr<Star> hostStar)
-    : BaseCelestialBody{name, mass, orbitRadius}
-    , m_hostStar{std::move(hostStar)}
+               std::shared_ptr<Star> hostStar, std::unique_ptr<ISpeedPolicy> policy)
+    : BaseCelestialBody{name, mass, orbitRadius}, m_hostStar{std::move(hostStar)}, m_policy{std::move(policy)}
 {
-    if (!m_hostStar) {
-        std::cerr << "Ошибка: планета '" << m_name << "' создана без звезды.\n";
-    } else if (!m_hostStar->CanHostPlanet(m_orbitRadius)) {
-        std::cerr << "Ошибка: планета '" << m_name << "' слишком близко к '"
-                  << m_hostStar->GetName() << "'.\n";
+    if (!m_hostStar) throw std::invalid_argument("Планета создана без звезды.");
+    if (!m_hostStar->CanHostPlanet(m_orbitRadius)) {
+        throw OrbitTooCloseException(m_name, m_hostStar->GetName());
     }
-    std::cout << "Planet(): " << m_name << "\n";
+    std::cout << "Planet(): " << m_name << " (политика: " << m_policy->GetName() << ")\n";
 }
 
+Planet::~Planet() { std::cout << "~Planet: " << m_name << "\n"; }
+
 Planet::Planet(const Planet& other)
-    : BaseCelestialBody{other}
-    , m_hostStar{other.m_hostStar} // поверхностно: общая звезда (shared_ptr)
+    : BaseCelestialBody{other}, m_hostStar{other.m_hostStar}
 {
-    // глубокая копия спутников: у копии свои объекты
-    m_satellites.reserve(other.m_satellites.size());
     for (const auto& sat : other.m_satellites) {
         m_satellites.push_back(std::make_unique<Satellite>(*sat));
     }
+    m_policy = std::make_unique<StandardSpeed>();
     std::cout << "Planet(копия): " << m_name << "\n";
 }
 
-Planet& Planet::operator=(const Planet& other)
-{
-    if (this == &other) {
-        return *this;
-    }
+Planet& Planet::operator=(const Planet& other) {
+    if (this == &other) return *this;
     BaseCelestialBody::operator=(other);
     m_hostStar = other.m_hostStar;
     m_satellites.clear();
-    m_satellites.reserve(other.m_satellites.size());
-    for (const auto& sat : other.m_satellites) {
-        m_satellites.push_back(std::make_unique<Satellite>(*sat));
-    }
-    std::cout << "Planet::operator=: " << m_name << "\n";
+    for (const auto& sat : other.m_satellites) m_satellites.push_back(std::make_unique<Satellite>(*sat));
+    m_policy = std::make_unique<StandardSpeed>();
     return *this;
 }
 
-Planet::~Planet()
-{
-    std::cout << "~Planet: " << m_name << "\n";
-}
-
-void Planet::AddSatellite(std::string_view name, double mass, double orbitRadius)
-{
+void Planet::AddSatellite(std::string_view name, double mass, double orbitRadius) {
     m_satellites.push_back(std::make_unique<Satellite>(name, mass, orbitRadius));
 }
 
-std::unique_ptr<BaseCelestialBody> Planet::Clone() const
-{
-    return std::make_unique<Planet>(*this);
+void Planet::SetPolicy(std::unique_ptr<ISpeedPolicy> policy) {
+    m_policy = std::move(policy);
+    std::cout << "Планета " << m_name << " сменила политику на: " << m_policy->GetName() << "\n";
 }
 
-std::string Planet::Describe() const
-{
-    std::string result = BaseCelestialBody::Describe(); // дополняем базу
-    if (m_hostStar) {
-        result += ", звезда " + m_hostStar->GetName();
-    }
+double Planet::GetOrbitSpeed() const { return m_policy->GetSpeed(m_orbitRadius); }
+
+std::unique_ptr<BaseCelestialBody> Planet::Clone() const { return std::make_unique<Planet>(*this); }
+
+std::string Planet::Describe() const {
+    std::string result = BaseCelestialBody::Describe();
+    if (m_hostStar) result += ", звезда " + m_hostStar->GetName();
     result += ", спутников " + std::to_string(m_satellites.size());
     return result;
+}
+
+void Planet::UpdatePosition(double dt) {
+    m_angle += GetOrbitSpeed() / m_orbitRadius * dt; 
+    for (const auto& sat : m_satellites) {
+        sat->UpdatePosition(dt);
+    }
 }
 
 } // namespace planetary
