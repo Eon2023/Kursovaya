@@ -1,40 +1,41 @@
 #pragma once
-
+#include "speed_policies.hpp"
 #include "base_celestial_body.hpp"
+#include "interfaces.hpp"
 #include "satellite.hpp"
 #include "star.hpp"
-
 #include <memory>
-#include <string_view>
 #include <vector>
 
 namespace planetary {
 
-class Planet : public BaseCelestialBody {
+class Planet final : public BaseCelestialBody, public IOrbitable { // final добавим для чистоты
 public:
     Planet(std::string_view name, double mass, double orbitRadius,
-           std::shared_ptr<Star> hostStar);
+           std::shared_ptr<Star> hostStar, std::unique_ptr<ISpeedPolicy> policy);
     ~Planet() override;
 
     Planet(const Planet& other);
-    Planet(Planet&& other) noexcept = default;
     Planet& operator=(const Planet& other);
-    Planet& operator=(Planet&& other) noexcept = default;
-
+    
     void AddSatellite(std::string_view name, double mass, double orbitRadius);
+    void SetPolicy(std::unique_ptr<ISpeedPolicy> policy);
 
-    [[nodiscard]] double GetOrbitSpeed() const override { return 0.5; }
-    [[nodiscard]] std::unique_ptr<BaseCelestialBody> Clone() const override;
-
-    // дополняет реализацию базового класса
+    double GetOrbitSpeed() const override;
+    std::unique_ptr<BaseCelestialBody> Clone() const override;
     std::string Describe() const override;
 
-    [[nodiscard]] std::size_t GetSatelliteCount() const { return m_satellites.size(); }
-    [[nodiscard]] std::shared_ptr<Star> GetHostStar() const { return m_hostStar; }
+    // Скрываем метод базового класса для демонстрации раннего связывания
+    std::string GetTypeName() const { return "Планета"; }
+
+    // Реализация IOrbitable
+    void UpdatePosition(double dt) override;
+    double GetAngle() const override { return m_angle; } // берем из базы
 
 private:
     std::shared_ptr<Star> m_hostStar;
     std::vector<std::unique_ptr<Satellite>> m_satellites;
+    std::unique_ptr<ISpeedPolicy> m_policy;
 };
 
 } // namespace planetary

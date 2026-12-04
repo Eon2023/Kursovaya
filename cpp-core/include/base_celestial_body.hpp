@@ -1,5 +1,4 @@
 #pragma once
-
 #include <memory>
 #include <string>
 #include <string_view>
@@ -10,12 +9,12 @@ class BaseCelestialBody {
 public:
     virtual ~BaseCelestialBody() = default;
 
-    // чисто виртуальные: у планеты и спутника своя скорость
     virtual double GetOrbitSpeed() const = 0;
     virtual std::unique_ptr<BaseCelestialBody> Clone() const = 0;
-
-    // есть реализация, наследник может дополнить или заменить
     virtual std::string Describe() const;
+
+    // Невиртуальный метод для демонстрации раннего связывания
+    std::string GetTypeName() const { return "Небесное тело"; }
 
     void UpdatePosition(double dt);
     void Print() const;
@@ -26,16 +25,12 @@ public:
     [[nodiscard]] double GetAngle() const { return m_angle; }
     [[nodiscard]] int GetCatalogNumber() const { return m_catalogNumber; }
 
-    // статический генератор инвентарных номеров
     static int NextCatalogNumber();
 
 protected:
     BaseCelestialBody(std::string_view name, double mass, double orbitRadius);
-
-    // конструктор копирования защищён: снаружи «срезать» объект нельзя
     BaseCelestialBody(const BaseCelestialBody& other);
 
-    // нужно наследникам, но не остальному коду
     [[nodiscard]] std::string Header() const;
 
     std::string m_name;

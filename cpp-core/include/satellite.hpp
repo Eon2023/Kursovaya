@@ -1,5 +1,6 @@
 #pragma once
-
+#include "interfaces.hpp"
+#include "base_celestial_body.hpp"
 #include "base_celestial_body.hpp"
 
 #include <memory>
@@ -7,7 +8,7 @@
 
 namespace planetary {
 
-class Satellite final : public BaseCelestialBody {
+class Satellite final : public BaseCelestialBody, public IOrbitable {
 public:
     Satellite(std::string_view name, double mass, double orbitRadius);
     ~Satellite() override;
@@ -22,6 +23,8 @@ public:
 
     // заменяет реализацию базового класса полностью
     std::string Describe() const override;
+    void UpdatePosition(double dt) override;
+    double GetAngle() const override;
 };
 
 } // namespace planetary
