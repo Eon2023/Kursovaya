@@ -5,67 +5,84 @@
 #include "star.hpp"
 #include "speed_policies.hpp"
 #include "exceptions.hpp"
+#include "space_math.hpp"
+#include "catalog.hpp"
 
 #include <iostream>
 #include <vector>
 #include <memory>
+#include <string>
 
 using namespace planetary;
 
-// Функция, работающая только через интерфейс IOrbitable
-void AdvanceOrbit(IOrbitable& body, double dt) {
-    body.UpdatePosition(dt);
+// 1. Перегрузка функций (поиск)
+const BaseCelestialBody* Find(const std::vector<std::unique_ptr<BaseCelestialBody>>& bodies, const std::string& name) {
+    for (const auto& b : bodies) {
+        if (b->GetName() == name) return b.get();
+    }
+    return nullptr;
+}
+
+const BaseCelestialBody* Find(const std::vector<std::unique_ptr<BaseCelestialBody>>& bodies, int catalogNumber) {
+    for (const auto& b : bodies) {
+        if (b->GetCatalogNumber() == catalogNumber) return b.get();
+    }
+    return nullptr;
 }
 
 int main() {
-    std::cout << "=== 1. Демонстрация исключений ===\n";
+    std::cout << "=== 1. Перегрузка операторов (Distance) ===\n";
+    Distance d1{100, 500}; 
+    Distance d2{50};
+    Distance total = d1 * 2 + d2; 
+    std::cout << "Сумма: " << total << "\n";
+    std::cout << std::boolalpha;
+    std::cout << "d2 < d1: " << (d2 < d1) << "\n"; 
+
+    std::cout << "\n=== 2. Перегрузка функций (поиск) ===\n";
+    auto sun = std::make_shared<Star>("Солнце", 1.989e30, 696340.0);
+    std::vector<std::unique_ptr<BaseCelestialBody>> fund;
+    fund.push_back(std::make_unique<Planet>("Земля", 5.97e24, 1.5e8, sun, std::make_unique<StandardSpeed>()));
+    fund.push_back(std::make_unique<Satellite>("Луна", 7.35e22, 384400.0));
+
+    const auto* foundByName = Find(fund, "Земля");
+    const auto* foundByNum = Find(fund, 2); 
+
+    std::cout << "Поиск по имени 'Земля': " << (foundByName ? foundByName->GetName() : "не найдено") << "\n";
+    std::cout << "Поиск по номеру 2: " << (foundByNum ? foundByNum->GetName() : "не найдено") << "\n";
+
+    std::cout << "\n=== 3. Оператор << для иерархии ===\n";
+    for (const auto& b : fund) {
+        std::cout << *b << "\n"; 
+    }
+
+    std::cout << "\n=== 4. Шаблонная функция Percent ===\n";
     try {
-        auto sun = std::make_shared<Star>("Солнце", 1.989e30, 696340.0);
-        // Пытаемся создать планету с отрицательной массой
-        Planet badMass("BadMass", -5.0, 1.5e8, sun, std::make_unique<StandardSpeed>());
-    } catch (const InvalidMassException& e) {
-        std::cout << "Перехвачено частное исключение: " << e.what() << "\n";
+        std::cout << "Процент (int): " << Percent(3, 12) << "%\n";
+        std::cout << "Процент (double): " << Percent(1.5, 6.0) << "%\n";
     } catch (const std::exception& e) {
-        std::cout << "Перехвачено общее: " << e.what() << "\n";
+        std::cout << "Ошибка: " << e.what() << "\n";
     }
 
-    std::cout << "\n=== 2. Раннее и позднее связывание ===\n";
-    auto sun = std::make_shared<Star>("Солнце2", 1.989e30, 696340.0);
-    std::unique_ptr<BaseCelestialBody> body = std::make_unique<Planet>(
-        "Земля", 5.97e24, 1.5e8, sun, std::make_unique<StandardSpeed>()
-    );
+    std::cout << "\n=== 5. Шаблонный класс Catalog ===\n";
+    Catalog<Planet> planetCatalog{"Планеты"};
+    planetCatalog.Add(std::make_unique<Planet>("Марс", 6.42e23, 2.28e8, sun, std::make_unique<StandardSpeed>()));
+    planetCatalog.Add(std::make_unique<Planet>("Венера", 4.87e24, 1.08e8, sun, std::make_unique<StandardSpeed>()));
     
-    // Раннее связывание: вызывается BaseCelestialBody::GetTypeName()
-    std::cout << "Раннее связывание (GetTypeName): " << body->GetTypeName() << "\n";
-    // Позднее связывание: вызывается Planet::Describe()
-    std::cout << "Позднее связывание (Describe): " << body->Describe() << "\n";
+    std::cout << "В каталоге " << planetCatalog.GetName() << ": " << planetCatalog.Size() << " объектов.\n";
+    std::cout << "Первый объект: " << planetCatalog[0] << "\n";
 
-    std::cout << "\n=== 3. dynamic_cast и интерфейсы ===\n";
-    if (auto* orbitable = dynamic_cast<IOrbitable*>(body.get())) {
-        std::cout << "Объект реализует IOrbitable. Двигаем...\n";
-        AdvanceOrbit(*orbitable, 10.0);
-    } else {
-        std::cout << "Объект не поддерживает орбиту.\n";
-    }
+    // Второй тип для шаблона
+    Catalog<Satellite> satCatalog{"Спутники"};
+    satCatalog.Add(std::make_unique<Satellite>("Фобос", 1.07e16, 9376.0));
+    std::cout << "В каталоге " << satCatalog.GetName() << ": " << satCatalog.Size() << " объектов.\n";
 
-    std::cout << "\n=== 4. Динамическое конфигурирование поведения ===\n";
-    auto earth = std::make_unique<Planet>("Земля", 5.97e24, 1.5e8, sun, std::make_unique<StandardSpeed>());
-    std::cout << "Скорость до смены: " << earth->GetOrbitSpeed() << "\n";
+    std::cout << "\n=== 6. Шаблонный метод TakeAll ===\n";
+    Catalog<IOrbitable> allOrbitable{"Все орбитальные"};
+    allOrbitable.TakeAll(planetCatalog); 
     
-    earth->SetPolicy(std::make_unique<FastSpeed>());
-    std::cout << "Скорость после смены: " << earth->GetOrbitSpeed() << "\n";
+    std::cout << "После переноса: в общем каталоге " << allOrbitable.Size() 
+              << ", в старом " << planetCatalog.Size() << "\n";
 
-    std::cout << "\n=== 5. Множественное наследование ===\n";
-    earth->UpdatePosition(5.0); 
-    std::cout << "Позиция планеты обновлена через IOrbitable.\n";
-
-    std::cout << "\n=== 6. Сложное исключение (нарушение правила) ===\n";
-    try {
-        Planet closePlanet("Меркурий", 3.3e23, 100.0, sun, std::make_unique<StandardSpeed>());
-    } catch (const OrbitTooCloseException& e) {
-        std::cout << "Правило нарушено: " << e.what() << "\n";
-        std::cout << "Вызывающий код решает, что делать.\n";
-    }
-    
     return 0;
 }

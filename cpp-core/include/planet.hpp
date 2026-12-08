@@ -4,6 +4,7 @@
 #include "interfaces.hpp"
 #include "satellite.hpp"
 #include "star.hpp"
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -37,5 +38,10 @@ private:
     std::vector<std::unique_ptr<Satellite>> m_satellites;
     std::unique_ptr<ISpeedPolicy> m_policy;
 };
+
+// Оператор вывода для всей иерархии
+inline std::ostream& operator<<(std::ostream& out, const BaseCelestialBody& body) {
+    return out << body.Describe(); 
+}
 
 } // namespace planetary
