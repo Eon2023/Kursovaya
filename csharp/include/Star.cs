@@ -42,6 +42,12 @@ public sealed class Star
     /// <summary>Проверка правила предметной области: планета не должна подходить слишком близко.</summary>
     public bool CanHostPlanet(double distance) => distance >= MinimumOrbitRadius;
 
+    // Аналог friend в C# - доступ внутри сборки
+    internal void PrintInternalStatus()
+    {
+        Console.WriteLine($"[internal] Звезда {Name} имеет массу {Mass:E2} и радиус {Radius:N0}");
+    }
+
     public void ReportBody(BaseCelestialBody body) =>
         Console.WriteLine($"Звезда {Name} приняла тело: {body.Describe()}");
 
