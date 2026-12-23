@@ -1,5 +1,4 @@
 #pragma once
-#include "speed_policies.hpp"
 #include "base_celestial_body.hpp"
 #include "interfaces.hpp"
 #include "satellite.hpp"
@@ -7,39 +6,44 @@
 #include <iostream>
 #include <memory>
 #include <vector>
+#include <functional>
+#include <algorithm>
 
 namespace planetary {
 
-class Planet final : public BaseCelestialBody, public IOrbitable { // final добавим для чистоты
+// Тип политики скорости: принимает радиус орбиты, возвращает скорость
+using SpeedPolicyFunc = std::function<double(double)>;
+
+class Planet final : public BaseCelestialBody, public IOrbitable {
 public:
     Planet(std::string_view name, double mass, double orbitRadius,
-           std::shared_ptr<Star> hostStar, std::unique_ptr<ISpeedPolicy> policy);
+           std::shared_ptr<Star> hostStar, SpeedPolicyFunc policy);
     ~Planet() override;
 
     Planet(const Planet& other);
     Planet& operator=(const Planet& other);
     
     void AddSatellite(std::string_view name, double mass, double orbitRadius);
-    void SetPolicy(std::unique_ptr<ISpeedPolicy> policy);
+    void SetPolicy(SpeedPolicyFunc policy);
+
+    // Демонстрация захвата [this] в методе класса
+    [[nodiscard]] long long CountHeavySatellites(double massRatio) const;
 
     double GetOrbitSpeed() const override;
     std::unique_ptr<BaseCelestialBody> Clone() const override;
     std::string Describe() const override;
 
-    // Скрываем метод базового класса для демонстрации раннего связывания
     std::string GetTypeName() const { return "Планета"; }
 
-    // Реализация IOrbitable
     void UpdatePosition(double dt) override;
-    double GetAngle() const override { return m_angle; } // берем из базы
+    double GetAngle() const override { return m_angle; }
 
 private:
     std::shared_ptr<Star> m_hostStar;
     std::vector<std::unique_ptr<Satellite>> m_satellites;
-    std::unique_ptr<ISpeedPolicy> m_policy;
+    SpeedPolicyFunc m_policy; // п. 6: std::function в поле
 };
 
-// Оператор вывода для всей иерархии
 inline std::ostream& operator<<(std::ostream& out, const BaseCelestialBody& body) {
     return out << body.Describe(); 
 }
